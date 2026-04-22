@@ -1,0 +1,54 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a student or admin in the system.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "collegeUid": { "type": "string", "description": "Student's college ID" },
+        "name": { "type": "string", "description": "Full name" },
+        "role": { "type": "string", "enum": ["student", "admin"], "description": "User role" },
+        "semester": { "type": "number", "description": "Current semester (2, 4, or 6)" }
+      },
+      "required": ["uid", "collegeUid", "name", "role"]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "A feedback submission for a specific subject and teacher.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "description": "UID of the student who submitted" },
+        "semester": { "type": "number", "description": "Semester of the subject" },
+        "subjectId": { "type": "string", "description": "Unique ID for the subject" },
+        "subjectName": { "type": "string", "description": "Name of the subject" },
+        "teacherName": { "type": "string", "description": "Name of the teacher" },
+        "ratings": {
+          "type": "object",
+          "properties": {
+            "subjectKnowledge": { "type": "number" },
+            "teachingMethod": { "type": "number" },
+            "technicalSkills": { "type": "number" },
+            "interaction": { "type": "number" },
+            "doubtSolving": { "type": "number" },
+            "classroomBehavior": { "type": "number" }
+          }
+        },
+        "caption": { "type": "string", "description": "Short 1-line summary" },
+        "comment": { "type": "string", "description": "Optional detailed comment" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "semester", "subjectId", "teacherName", "ratings", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "Feedback submissions"
+    }
+  }
+}

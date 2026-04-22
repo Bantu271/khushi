@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - uid: string (required)
+    //   - collegeUid: string (required)
+    //   - name: string (required)
+    //   - role: string (required, 'student' or 'admin')
+    //   - semester: number (optional)
+    //
+    // Collection: feedback
+    // Fields:
+    //   - studentUid: string (required)
+    //   - semester: number (required)
+    //   - subjectId: string (required)
+    //   - subjectName: string (required)
+    //   - teacherName: string (required)
+    //   - ratings: map (required)
+    //   - caption: string (required)
+    //   - comment: string (optional)
+    //   - timestamp: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "banturam271@gmail.com" || 
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'collegeUid', 'name', 'role']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.collegeUid is string && data.collegeUid.size() > 0 &&
+             data.name is string && data.name.size() > 0 &&
+             data.role in ['student', 'admin'] &&
+             (data.keys().hasAny(['semester']) ? data.semester is number : true);
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['studentUid', 'semester', 'subjectId', 'subjectName', 'teacherName', 'ratings', 'caption', 'timestamp']) &&
+             data.studentUid == request.auth.uid &&
+             data.semester is number &&
+             data.subjectId is string &&
+             data.subjectName is string &&
+             data.teacherName is string &&
+             data.ratings is map &&
+             data.ratings.keys().hasAll(['subjectKnowledge', 'teachingMethod', 'technicalSkills', 'interaction', 'doubtSolving', 'classroomBehavior']) &&
+             data.caption is string && data.caption.size() <= 200 &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if (isOwner(uid) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+
+    match /feedback/{feedbackId} {
+      // Students can read all feedback to see reports, but we must ensure student identity is hidden in the UI
+      allow read: if isAuthenticated();
+      
+      // Prevent duplicate submissions: This is handled by application logic (checking if exists)
+      // but we enforce that the studentUid matches the authenticated user.
+      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
+      
+      // Feedback is immutable once submitted
+      allow update, delete: if isAdmin();
+    }
+  }
+}
